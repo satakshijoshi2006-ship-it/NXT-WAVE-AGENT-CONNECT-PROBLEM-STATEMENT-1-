@@ -1,0 +1,74 @@
+
+name: AgentConnect CI and CD
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentconnect-deployment
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    name: Test and Build AgentConnect
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run Automated Tests
+        run: pytest -v
+
+      - name: Build Docker Image
+        run: |
+          docker build -t agentconnect:latest .
+
+      - name: Build Successful
+        run: echo "Tests passed and Docker image built successfully!"
+
+  deploy:
+    name: Deploy AgentConnect to Render
+    needs: test-and-build
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Trigger Render Deployment
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "ERROR: Render deploy hook secret is missing."
+            exit 1
+          fi
+
+          curl --fail --silent --show-error \
+            "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Deployment Triggered
+        run: echo "Render deployment has been triggered successfully!"
