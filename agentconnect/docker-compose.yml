@@ -1,0 +1,14 @@
+services:
+  agentconnect:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      ROUTING_THRESHOLD: "0.22"
+      DATABASE_PATH: /app/data/agentconnect.db
+      # Set OPENAI_API_KEY in your shell or an .env file to enable LLM drafts.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - agentconnect_data:/app/data
+volumes:
+  agentconnect_data:
